@@ -42,6 +42,22 @@ jobs:
       - name: Pytest
         run: python -m pytest
 
+      - name: Measure triage latency (report only)
+        if: matrix.python-version == '3.12'
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import platform, statistics, timeit
+          from secretsweep.placeholders import triage
+          value = 'Z7kY4mQ8uR6nX2pL9wS3'
+          print('### Placeholder triage benchmark')
+          print(platform.platform(), platform.python_version())
+          for size in (16, 2048):
+              line = 'a' * size + '=' + value + ' # TODO rotate'
+              assert triage(value, line) == ('likely', ('line-hint:todo',))
+              samples = timeit.repeat(lambda: triage(value, line), number=3000, repeat=7)
+              print(f'- Prefix {size} chars: median {statistics.median(samples)*1e6/3000:.1f} us/candidate (7 x 3000)')
+          PY
+
       - name: CLI smoke
         run: |
           secretsweep rules | head -5

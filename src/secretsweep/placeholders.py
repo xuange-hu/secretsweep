@@ -18,7 +18,10 @@ import re
 from .entropy import shannon_entropy
 
 # Words that, when they appear on the same line, mark the value as illustrative.
-PLACEHOLDER_WORDS = (
+# `xxx` / `aaaa` are deliberately absent: as substrings they match real material
+# (every `AAAA...` Firebase key contains "aaaa"). Repeating and low-variety
+# values are caught by the value-shape rules instead.
+ILLUSTRATIVE_WORDS = (
     "example",
     "sample",
     "dummy",
@@ -31,12 +34,7 @@ PLACEHOLDER_WORDS = (
     "your_key",
     "your-key",
     "yourkey",
-    "my_key",
-    "todo",
     "lorem",
-    # `xxx` / `aaaa` are deliberately not in this list: as substrings they match
-    # real material (every `AAAA...` Firebase key contains "aaaa"). Repeating and
-    # low-variety values are caught by the value-shape rules instead.
     "foobar",
     "deadbeef",
     "cafebabe",
@@ -46,6 +44,24 @@ PLACEHOLDER_WORDS = (
     "replace_me",
     "replaceme",
 )
+
+# Words that appear next to live credentials far more often than next to fake
+# ones: someone writing "TODO rotate" or "rotate before shipping" is describing
+# a key that exists. These lower confidence and become a reason, but must never
+# suppress the finding -- that is the failure mode this scanner exists to catch.
+OPERATIONAL_WORDS = (
+    "todo",
+    "fixme",
+    "rotate",
+    "revoke",
+    "leaked",
+    "temporary",
+    "temporarily",
+    "hack",
+)
+
+# Backwards-compatible union, kept because tests and rule authors import it.
+PLACEHOLDER_WORDS = ILLUSTRATIVE_WORDS + ("todo", "lorem", "my_key")
 
 # Values published in vendor documentation. Matching these is the single highest
 # precision win available to a secret scanner.
@@ -174,14 +190,90 @@ def classify_value(value: str) -> tuple[str, tuple[str, ...]]:
     return "likely", ()
 
 
-def line_placeholder_reason(line: str) -> str | None:
-    """Return a reason when the surrounding line marks the value as illustrative."""
-    lowered = line.lower()
-    for word in PLACEHOLDER_WORDS:
+# An assignment separator. Used only when the caller cannot tell us where the
+# value sits on the line, which happens for plain-text report cases.
+_ASSIGN_SEP_RE = re.compile(r"(?:=>|:=|=|:)")
+
+
+_COMMENT_START = re.compile(r"(?<!\S)#")
+
+
+def _comment_at(line: str) -> int:
+    """Index where a trailing comment starts, or ``len(line)``.
+
+    ``#`` only opens a comment at the start of the line or after whitespace, so
+    a fragment inside a URL (``.../issues#42``) is not truncated.
+    """
+    if "#" not in line:
+        return len(line)
+    match = _COMMENT_START.search(line)
+    return match.start() if match else len(line)
+
+
+def _split_context(line: str, value: str | None) -> tuple[str, str, str]:
+    """Split a line into (left of the value, value-side context, comment).
+
+    ``value`` is the matched secret. When it is known, the split is positional:
+    everything before it is the identifier, everything after it (up to a
+    comment) is value-side context. That is the only split that survives
+    JSON, YAML, TOML and shell syntax alike.
+    """
+    comment = _comment_at(line)
+    live = line[:comment]
+    if value:
+        at = live.find(value)
+        if at >= 0:
+            return live[:at], live[at + len(value) :], line[comment:]
+        at = line.find(value)
+        if at >= 0:
+            return line[:at], line[at + len(value) :], ""
+    sep = _ASSIGN_SEP_RE.search(live)
+    if sep:
+        return live[: sep.start()], live[sep.end() :], line[comment:]
+    return "", live, line[comment:]
+
+
+def line_placeholder_reason(line: str, value: str | None = None) -> str | None:
+    """Return a reason when the *value* is marked as illustrative on this line.
+
+    Only words on the value side of the assignment count. A word in the
+    identifier (``my_key = "ghp_..."``) says nothing about whether the value is
+    fake, and treating it as proof is how a gate ends up passing a live
+    credential. Comment words are handled by :func:`line_hint_reason`, which
+    does not suppress.
+    """
+    _lhs, rhs, _comment = _split_context(line, value)
+    return _rhs_reason(rhs)
+
+
+def _rhs_reason(rhs: str) -> str | None:
+    lowered = rhs.lower()
+    for word in ILLUSTRATIVE_WORDS:
         if word in lowered:
             return f"line-word:{word}"
-    if re.search(r"<[^>]{2,}>", line):
+    if re.search(r"<[^>]{2,}>", rhs):
         return "line-word:angle-placeholder"
+    return None
+
+
+def line_hint_reason(line: str, value: str | None = None) -> str | None:
+    """Explain contextual words without treating comments as proof of a dummy."""
+    lhs, _rhs, comment = _split_context(line, value)
+    return _context_hint(lhs, comment)
+
+
+def _context_hint(lhs: str, comment: str) -> str | None:
+    comment_lower = comment.lower()
+    identifier_lower = lhs.lower()
+    for word in ILLUSTRATIVE_WORDS:
+        if word in comment_lower:
+            return f"line-hint:{word}"
+    for word in OPERATIONAL_WORDS:
+        if word in comment_lower or word in identifier_lower:
+            return f"line-hint:{word}"
+    for word in ILLUSTRATIVE_WORDS:
+        if word in identifier_lower:
+            return f"line-hint:{word}"
     return None
 
 
@@ -190,9 +282,10 @@ def triage(value: str, line: str) -> tuple[str, tuple[str, ...]]:
     confidence, reasons = classify_value(value)
     if confidence == "placeholder":
         return confidence, reasons
-    if HASH_CONTEXT_RE.search(line) and HEX_ONLY_RE.fullmatch(value.strip().lower()):
+    if HEX_ONLY_RE.fullmatch(value.strip().lower()) and HASH_CONTEXT_RE.search(line):
         return "placeholder", ("hash-context",)
-    reason = line_placeholder_reason(line)
+    lhs, rhs, comment = _split_context(line, value)
+    reason = _rhs_reason(rhs) or _context_hint(lhs, comment)
     if reason:
-        return "placeholder", (reason, *reasons)
+        return confidence, (reason, *reasons)
     return confidence, reasons

@@ -37,7 +37,13 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     # ---- scan
-    scan = sub.add_parser("scan", help="scan a path or a single file", parents=[common])
+    scan = sub.add_parser(
+        "scan", help="scan a path or a single file", parents=[common],
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=("Examples:\n  secretsweep scan .\n  secretsweep scan ./src --fail-on high\n\n"
+                "Exit status: 0 = gate passed (lower-severity findings may exist); "
+                "1 = threshold reached; 2 = input or execution error."),
+    )
     scan.add_argument("path", nargs="?", default=".", help="path to scan (default: .)")
     scan.add_argument("--baseline", help="baseline file; only report findings not in it")
     scan.add_argument("--fail-on", default="high", help="severity that fails the run (default: high; 'none' disables)")

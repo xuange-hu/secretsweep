@@ -117,9 +117,10 @@ def test_line_words_mark_placeholder():
 
 
 def test_triage_applies_line_context():
-    confidence, reasons = triage(RANDOM, 'api_key = "RANDOMVALUEHERE"  # example')
-    assert confidence == "placeholder"
-    assert any(r.startswith("line-word:") for r in reasons)
+    for label in ("example", "sample value", "TODO rotate"):
+        confidence, reasons = triage(RANDOM, f'my_key = "{RANDOM}"  # {label}')
+        assert confidence == "likely"
+        assert any(r.startswith("line-hint:") for r in reasons)
 
 
 def test_triage_keeps_likely_values():
