@@ -66,6 +66,13 @@ def jwt_facts(value: str) -> dict | None:
         payload = json.loads(_b64url_decode(parts[1]))
     except (ValueError, binascii.Error, UnicodeDecodeError):
         return None
+    # A JWT is three arbitrary base64 segments; the middle one decodes to
+    # whatever the author put there. `1`, `"x"` and `true` are all valid
+    # JSON, and the .get()/in below assumed dicts, so a scalar payload raised
+    # TypeError/AttributeError straight out of the scan and killed the CLI.
+    # Both halves must be objects before any key is read.
+    if not isinstance(header, dict) or not isinstance(payload, dict):
+        return None
     facts["alg"] = header.get("alg")
     facts["typ"] = header.get("typ")
     facts["kid"] = header.get("kid")

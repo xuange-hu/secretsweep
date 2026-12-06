@@ -66,6 +66,29 @@ def test_jwt_facts_reject_non_jwt():
     assert capability.jwt_facts("a.b") is None
 
 
+def test_jwt_facts_survive_a_scalar_payload():
+    """A JWT payload is an arbitrary base64 blob. `123456789` decodes to an
+    int, and the key lookups then raised TypeError out of the scan, killing
+    the CLI with a traceback."""
+    import base64
+
+    def b(raw):
+        return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+    token = f"{b(b'{\"alg\":\"none\"}')}.{b(b'123456789')}.{b(b'signature')}"
+    assert capability.jwt_facts(token) is None
+
+
+def test_jwt_facts_survive_a_scalar_header_too():
+    import base64
+
+    def b(raw):
+        return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+    token = f"{b(b'42')}.{b(b'{\"sub\":\"svc\"}')}.{b(b'signature')}"
+    assert capability.jwt_facts(token) is None
+
+
 def test_jwt_alg_none_is_flagged():
     import base64
     import json
