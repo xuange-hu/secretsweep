@@ -18,8 +18,12 @@
 placeholder triage, and baseline diffs that make it usable as a PR gate instead
 of a one-off report.
 
+> **Not on PyPI yet.** The commands below install the `v1` tag straight from
+> git; the name on PyPI is reserved but nothing is published there. `pip
+> install secretsweep-audit` would 404 today.
+
 ```bash
-pip install secretsweep-audit      # or: uvx --from secretsweep-audit secretsweep
+pip install "secretsweep-audit @ git+https://github.com/xuange-hu/secretsweep@v1"  # or: uvx --from secretsweep-audit secretsweep
 secretsweep scan .
 ```
 
@@ -52,7 +56,7 @@ import-free package, deterministic, fast enough to run on every commit.
 ## Three steps
 
 ```bash
-pip install secretsweep-audit
+pip install "secretsweep-audit @ git+https://github.com/xuange-hu/secretsweep@v1"
 secretsweep demo                   # 1. see it work on a repo that leaks on purpose
 secretsweep scan .                 # 2. scan your own tree
 ```
@@ -167,7 +171,7 @@ tests/**
 ```yaml
 - name: secret scan
   run: |
-    pip install secretsweep-audit
+    pip install "secretsweep-audit @ git+https://github.com/xuange-hu/secretsweep@v1"
     secretsweep scan . --baseline .secretsweep-baseline.json --sarif secrets.sarif.json
 - uses: github/codeql-action/upload-sarif@v3
   if: always()
@@ -232,7 +236,7 @@ in your workflow.
 ## MCP server
 
 ```bash
-pip install "secretsweep-audit[mcp]"
+pip install "secretsweep-audit[mcp] @ git+https://github.com/xuange-hu/secretsweep@v1"
 secretsweep-mcp
 ```
 

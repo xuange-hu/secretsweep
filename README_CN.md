@@ -10,8 +10,11 @@
 零依赖的**凭据泄露扫描器**：86 条厂商规则、熵检测、占位符分级、基线差分。
 不是"扫一遍出报告"的工具，而是能长期挂在 PR 门禁上的工具。
 
+> **PyPI 上还没有发布。** 下面的命令直接从 git 装 `v1` 标签；PyPI 名字已占位，
+> 现在 `pip install secretsweep-audit` 会 404。
+
 ```bash
-pip install secretsweep-audit  # 或 uvx --from secretsweep-audit secretsweep
+pip install "secretsweep-audit @ git+https://github.com/xuange-hu/secretsweep@v1"  # 或 uvx --from secretsweep-audit secretsweep
 secretsweep demo               # 先看它在一个故意泄露的仓库上跑
 secretsweep scan .
 ```
@@ -142,7 +145,7 @@ secretsweep scan . --history --max-commits 500
 
 ```yaml
 - run: |
-    pip install secretsweep-audit
+    pip install "secretsweep-audit @ git+https://github.com/xuange-hu/secretsweep@v1"
     secretsweep scan . --baseline .secretsweep-baseline.json --sarif secrets.sarif.json
 - uses: github/codeql-action/upload-sarif@v3
   if: always()
@@ -175,7 +178,7 @@ SARIF 2.1.0 带 `security-severity`，能正确排进 code scanning。
 ## MCP
 
 ```bash
-pip install "secretsweep-audit[mcp]"
+pip install "secretsweep-audit[mcp] @ git+https://github.com/xuange-hu/secretsweep@v1"
 secretsweep-mcp
 ```
 
