@@ -75,7 +75,8 @@ def test_jwt_facts_survive_a_scalar_payload():
     def b(raw):
         return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
-    token = f"{b(b'{\"alg\":\"none\"}')}.{b(b'123456789')}.{b(b'signature')}"
+    header = b(b'{"alg":"none"}')
+    token = "{}.{}.{}".format(header, b(b"123456789"), b(b"signature"))
     assert capability.jwt_facts(token) is None
 
 
@@ -85,7 +86,8 @@ def test_jwt_facts_survive_a_scalar_header_too():
     def b(raw):
         return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
-    token = f"{b(b'42')}.{b(b'{\"sub\":\"svc\"}')}.{b(b'signature')}"
+    header = b(b"42")
+    token = "{}.{}.{}".format(header, b(b'{"sub":"svc"}'), b(b"signature"))
     assert capability.jwt_facts(token) is None
 
 
