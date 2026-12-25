@@ -5,7 +5,6 @@
 > single report, and marks the lines where independent engines agree. This repo stays the source
 > of truth for its own rules.
 
-
 [English] · [简体中文](README_CN.md)
 
 [![CI](https://github.com/xuange-hu/secretsweep/actions/workflows/ci.yml/badge.svg)](https://github.com/xuange-hu/secretsweep/actions/workflows/ci.yml)
